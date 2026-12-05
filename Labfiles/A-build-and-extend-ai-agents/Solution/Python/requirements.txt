@@ -2,10 +2,17 @@ python-dotenv
 azure-identity
 azure-ai-projects==2.3.0
 # openai 3.x replaced httpx with httpx2, which breaks azure-ai-projects'
-# import httpx. Pinned until azure-ai-projects supports openai 3.
+# `import httpx`. Pinned until azure-ai-projects supports openai 3.
 openai<3
-mcp
-fastmcp
+# mcp 2.x is required by agent-framework-core 1.26 (MCPStdioTool in client_maf.py).
+mcp>=2.2,<3
+fastmcp>=4,<5
 uvicorn
 gradio==6.20.0
-agent-framework==1.12.1
+# Install core + foundry rather than the full agent-framework meta-package: the
+# meta-package's unpinned extras (for example agent-framework-azurefunctions)
+# drift ahead of its pinned core and make 'pip install' fail with
+# ResolutionImpossible. tenacity is needed by MCPStdioTool (an "all" extra of core).
+agent-framework-core==1.26.0
+agent-framework-foundry==1.16.2
+tenacity>=9.1.4,<10

@@ -3,6 +3,10 @@ import json
 from dotenv import load_dotenv
 
 # Add references
+from azure.identity import DefaultAzureCredential
+from azure.ai.projects import AIProjectClient
+from azure.ai.projects.models import PromptAgentDefinition, FunctionTool
+from openai.types.responses.response_input_param import FunctionCallOutput
 
 
 # Import the local functions the agent can call, and the shared chat UI
@@ -22,16 +26,80 @@ with (
 ):
 
     # Define the slot lookup function tool
-
+    slot_tool = FunctionTool(
+        name="next_available_slot",
+        description="Get the next open production slot at a given site.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "site": {
+                    "type": "string",
+                    "description": "site to find the next open production slot at (e.g. 'ashford', 'brightwater', 'calderwood')",
+                },
+            },
+            "required": ["site"],
+            "additionalProperties": False,
+        },
+        strict=True,
+    )
 
     # Define the transfer cost function tool
-
+    cost_tool = FunctionTool(
+        name="calculate_transfer_cost",
+        description="Calculate the cost (in $K) of booking contract manufacturing (CMO) capacity.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "cmo_tier": {
+                    "type": "string",
+                    "description": "Contract manufacturer capacity tier: 'standard', 'advanced', or 'premium'",
+                },
+                "weeks": {
+                    "type": "number",
+                    "description": "Number of weeks of contract capacity",
+                },
+                "priority": {
+                    "type": "string",
+                    "description": "Booking priority: 'standard', 'expedited', 'fast_track', or 'emergency'",
+                },
+            },
+            "required": ["cmo_tier", "weeks", "priority"],
+            "additionalProperties": False,
+        },
+        strict=True,
+    )
 
     # Define the capacity request function tool
-
+    report_tool = FunctionTool(
+        name="generate_capacity_report",
+        description="Generate a formal capacity request report for a production slot and contract capacity booking.",
+        parameters={
+            "type": "object",
+            "properties": {
+                "slot_name": {"type": "string", "description": "Name of the production slot"},
+                "site": {"type": "string", "description": "Site the slot is at (e.g. 'ashford', 'brightwater', 'calderwood')"},
+                "cmo_tier": {"type": "string", "description": "Contract manufacturer capacity tier: 'standard', 'advanced', or 'premium'"},
+                "weeks": {"type": "number", "description": "Number of weeks of contract capacity"},
+                "priority": {"type": "string", "description": "Booking priority: 'standard', 'expedited', 'fast_track', or 'emergency'"},
+                "requested_by": {"type": "string", "description": "Name of the person requesting the capacity"},
+            },
+            "required": ["slot_name", "site", "cmo_tier", "weeks", "priority", "requested_by"],
+            "additionalProperties": False,
+        },
+        strict=True,
+    )
 
     # Create a new agent with the function tools
-
+    agent = project_client.agents.create_version(
+        agent_name="capacity-planner-agent",
+        definition=PromptAgentDefinition(
+            model=model_deployment,
+            instructions="""You are a capacity planning assistant for Caldova that helps
+                planners find open production slots and estimate contract manufacturing costs.
+                Use the available tools to assist users with their inquiries.""",
+            tools=[slot_tool, cost_tool, report_tool],
+        ),
+    )
 
     # Create a thread for the chat session
     conversation = openai_client.conversations.create()
@@ -56,7 +124,22 @@ with (
         input_list = []
 
         # Process function calls
-
+        for item in response.output:
+            if item.type == "function_call":
+                result = None
+                if item.name == "next_available_slot":
+                    result = next_available_slot(**json.loads(item.arguments))
+                elif item.name == "calculate_transfer_cost":
+                    result = calculate_transfer_cost(**json.loads(item.arguments))
+                elif item.name == "generate_capacity_report":
+                    result = generate_capacity_report(**json.loads(item.arguments))
+                input_list.append(
+                    FunctionCallOutput(
+                        type="function_call_output",
+                        call_id=item.call_id,
+                        output=result,
+                    )
+                )
 
         # Send function call outputs back to the model and retrieve a response.
         # Attach them to the same conversation so the tool calls are resolved in

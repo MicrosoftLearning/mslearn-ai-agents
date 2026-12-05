@@ -1,11 +1,11 @@
 # Add references
-
+from fastmcp import FastMCP
 
 # Create an MCP server
-
+mcp = FastMCP(name="Inventory")
 
 # Add an inventory check mcp tool
-
+@mcp.tool()
 def get_inventory_levels() -> dict:
     """Returns current inventory for all materials."""
     return {
@@ -22,7 +22,7 @@ def get_inventory_levels() -> dict:
     }
 
 # Add a weekly consumption mcp tool
-
+@mcp.tool()
 def get_weekly_consumption() -> dict:
     """Returns units of each material consumed last week."""
     return {
@@ -39,3 +39,5 @@ def get_weekly_consumption() -> dict:
     }
 
 # Run the MCP server
+if __name__ == "__main__":
+    mcp.run(show_banner=False)

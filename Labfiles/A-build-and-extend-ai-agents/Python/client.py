@@ -10,7 +10,8 @@ from openai.types.responses.response_input_param import FunctionCallOutput, Resp
 from caldova_ui import run_chat_app, AgentReply
 
 # Add references
-
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 
 # The capacity-planner functions you built in Task 4, reused here so the capstone agent can
 # both plan capacity (local functions) AND check materials (your MCP server tools).
@@ -109,19 +110,56 @@ async def setup():
     )
 
     # Start the MCP server and create a client session
-
+    stdio_transport = await exit_stack.enter_async_context(stdio_client(server_params))
+    stdio, write = stdio_transport
+    session = await exit_stack.enter_async_context(ClientSession(stdio, write))
 
     # Initialize the session and list the available tools
-
+    await session.initialize()
+    tools = (await session.list_tools()).tools
+    print("Connected to server with tools:", [tool.name for tool in tools])
 
     # Build a function for each MCP tool
+    def make_tool_func(tool_name):
+        async def tool_func(**kwargs):
+            return await session.call_tool(tool_name, kwargs)
 
+        tool_func.__name__ = tool_name
+        return tool_func
+
+    functions_dict = {tool.name: make_tool_func(tool.name) for tool in tools}
 
     # Create FunctionTool definitions for the MCP tools
-
+    mcp_function_tools = [
+        FunctionTool(
+            name=tool.name,
+            description=tool.description,
+            parameters={"type": "object", "properties": {}, "additionalProperties": False},
+            strict=True,
+        )
+        for tool in tools
+    ]
 
     # Create the capstone agent with BOTH tool sets: capacity_planner_tools + your MCP tools
+    agent = project_client.agents.create_version(
+        agent_name="caldova-assistant",
+        definition=PromptAgentDefinition(
+            model=model_deployment,
+            instructions="""
+            You are the Caldova supply chain assistant. You help planners find open
+            production capacity and estimate contract manufacturing costs, and you help
+            the materials team check live stock and consumption.
 
+            Capacity planning and transfers:
+            - Use the slot and transfer tools to find open capacity, estimate cost, and draft capacity requests.
+
+            Material inventory:
+            - Recommend reorder if material inventory < 10 and weekly consumption > 15
+            - Flag for review if material inventory > 20 and weekly consumption < 5
+            """,
+            tools=[*capacity_planner_tools, *mcp_function_tools],
+        ),
+    )
 
     # Create a thread for the chat session
     conversation = openai_client.conversations.create()
@@ -151,7 +189,21 @@ async def respond(user_message):
     input_list: ResponseInputParam = []
 
     # Process function calls — route each one: local Python function or MCP server tool
-
+    for item in response.output:
+        if item.type == "function_call":
+            kwargs = json.loads(item.arguments)
+            if item.name in local_functions:
+                output_text = local_functions[item.name](**kwargs)  # Task 4 function
+            else:
+                result = await functions_dict[item.name](**kwargs)  # MCP tool
+                output_text = result.content[0].text
+            input_list.append(
+                FunctionCallOutput(
+                    type="function_call_output",
+                    call_id=item.call_id,
+                    output=output_text,
+                )
+            )
 
     # Send function call outputs back to the model and retrieve a response.
     # Attach them to the same conversation so the tool calls are resolved in
