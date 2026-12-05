@@ -64,9 +64,14 @@ resource project 'Microsoft.CognitiveServices/accounts/projects@2025-06-01' = {
 
 // Deploy the chat model. The deployment's name is what the lab references as
 // MODEL_DEPLOYMENT_NAME. Model deployments live on the account, not the project.
+// Created after the project: the account accepts only one write at a time, so
+// creating both in parallel fails with "Another operation is in progress".
 resource modelDeployment 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = {
   parent: account
   name: modelDeploymentName
+  dependsOn: [
+    project
+  ]
   sku: {
     name: 'GlobalStandard'
     capacity: modelCapacity
