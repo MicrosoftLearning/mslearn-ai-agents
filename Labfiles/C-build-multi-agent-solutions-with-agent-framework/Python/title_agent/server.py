@@ -18,19 +18,43 @@ host = os.environ["SERVER_URL"]
 port = os.environ["TITLE_AGENT_PORT"]
 
 # Define agent skills
-
+skills = [
+    AgentSkill(
+        id='generate_trip_title',
+        name='Generate Transfer Title',
+        description='Generates a transfer brief title based on a site or capability',
+        tags=['title'],
+        examples=[
+            'Can you give me a title for a packaging transfer at Ashford?',
+        ],
+    ),
+]
 
 # Create agent card
-
+agent_card = AgentCard(
+    name='Caldova Transfer Title Agent',
+    description='An intelligent title generator agent powered by Foundry. '
+    'I can help you generate clear titles for Caldova tech transfers.',
+    url=f'http://{host}:{port}/',
+    version='1.0.0',
+    default_input_modes=['text'],
+    default_output_modes=['text'],
+    capabilities=AgentCapabilities(),
+    skills=skills,
+)
 
 # Create agent executor
-
+agent_executor = create_foundry_agent_executor(agent_card)
 
 # Create request handler
-
+request_handler = DefaultRequestHandler(
+    agent_executor=agent_executor, task_store=InMemoryTaskStore()
+)
 
 # Create A2A application
-
+a2a_app = A2AStarletteApplication(
+    agent_card=agent_card, http_handler=request_handler
+)
 
 # Get routes
 routes = a2a_app.routes()

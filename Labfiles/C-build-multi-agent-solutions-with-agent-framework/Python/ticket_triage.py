@@ -6,8 +6,6 @@ classification (category + confidence). Your code then routes the ticket: low-co
 tickets go back for more detail, billing issues are escalated, and everything else is handled
 automatically. This shows how one agent's structured output can drive conditional routing in
 code - the same classify-then-branch pattern you would otherwise build into a larger workflow.
-
-Follow the task instructions to add code at each commented placeholder.
 """
 
 import asyncio
@@ -17,7 +15,9 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 # Add references
-
+from agent_framework import Agent
+from agent_framework.foundry import FoundryChatClient
+from azure.identity import AzureCliCredential
 
 load_dotenv()
 
@@ -92,17 +92,37 @@ async def main():
     tickets = json.loads((script_dir / "sample_tickets.json").read_text())
 
     # Create a foundry chat client
-
+    client = FoundryChatClient(
+        project_endpoint=os.getenv("PROJECT_ENDPOINT"),
+        model=os.getenv("MODEL_DEPLOYMENT_NAME"),
+        credential=AzureCliCredential(),
+    )
 
     # Create the triage agent
-
+    agent = Agent(
+        client=client,
+        name="TicketTriageAgent",
+        instructions=TRIAGE_INSTRUCTIONS,
+    )
 
     # Classify and route each ticket
     for number, ticket in enumerate(tickets, start=1):
         print(f"\nTicket {number}: {ticket}")
 
         # Create a session, classify the ticket, then parse and route the result
-        pass
+        session = agent.create_session()
+        response = await agent.run(ticket, session=session)
+
+        try:
+            classification = parse_classification(response.text)
+        except (ValueError, json.JSONDecodeError):
+            print("  [review] Could not parse the classification. Send for manual review.")
+            continue
+
+        category = classification.get("category", "unknown")
+        confidence = float(classification.get("confidence", 0))
+        print(f"  Category:   {category} (confidence {confidence:.2f})")
+        print(f"  Decision:   {route_ticket(classification)}")
 
 
 if __name__ == "__main__":

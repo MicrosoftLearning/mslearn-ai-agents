@@ -86,6 +86,10 @@ async def main():
             stderr=subprocess.STDOUT,
             text=True,
             universal_newlines=True,
+            # On Windows, CTRL_BREAK_EVENT (sent on shutdown below) only targets
+            # this server if it has its own process group; otherwise the signal
+            # reaches every process on the console, including your terminal.
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0,
         )
         server_procs.append(process)
 
