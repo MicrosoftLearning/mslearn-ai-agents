@@ -142,7 +142,14 @@ The complete file is in `Solution/Python/hosted_agent/main.py`.
 
 ## Initialize the azd project
 
-1. From the `hosted_agent` folder, scaffold the agent definition. This generates an
+1. Copy the `hosted_agent` folder (with `main.py`, `requirements.txt`, and `.env`) to a
+    folder **outside** the cloned repo, and open a terminal there.
+
+    > **Why?** `azd` looks for an `azure.yaml` in parent folders. Inside the repo it finds
+    > `Labfiles/A-build-and-extend-ai-agents/azure.yaml` (the optional lab infrastructure) and
+    > `azd ai agent init` fails with *"the project already contains user-owned infra/ files"*.
+
+1. From the copied `hosted_agent` folder, scaffold the agent definition. This generates an
     `azure.yaml` describing a hosted **`azure.ai.agent`** service:
 
     ```

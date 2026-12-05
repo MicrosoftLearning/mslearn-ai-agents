@@ -37,10 +37,12 @@ logger = logging.getLogger(__name__)
 _endpoint = os.environ["FOUNDRY_PROJECT_ENDPOINT"]
 _model = os.environ["AZURE_AI_MODEL_DEPLOYMENT_NAME"]
 
-# TODO: Create the Responses client that calls your Foundry model deployment.
-#   Build an AIProjectClient(endpoint=_endpoint, credential=DefaultAzureCredential()),
-#   then call .get_openai_client().responses on it.
-_responses_client = None
+# Create the Responses client that calls your Foundry model deployment.
+_responses_client = (
+    AIProjectClient(endpoint=_endpoint, credential=DefaultAzureCredential())
+    .get_openai_client()
+    .responses
+)
 
 # The hosting library. It runs the web server and manages conversation history.
 app = ResponsesAgentServerHost(
@@ -84,21 +86,18 @@ async def handler(
     history = await context.get_history()
     input_items = _build_input(user_input, history)
 
-    # TODO: Call the model with the Caldova system prompt and the input items,
-    #   then return the reply. The Responses client is synchronous, so run it off
-    #   the event loop with run_in_executor:
-    #
-    #   response = await asyncio.get_running_loop().run_in_executor(
-    #       None,
-    #       lambda: _responses_client.create(
-    #           model=_model,
-    #           instructions=_SYSTEM_PROMPT,
-    #           input=input_items,
-    #           store=False,
-    #       ),
-    #   )
-    #   return TextResponse(context, request, text=response.output_text)
-    raise NotImplementedError("Complete the handler to call the model and return a reply.")
+    # Call the model with the Caldova system prompt and the input items. The
+    # Responses client is synchronous, so run it off the event loop.
+    response = await asyncio.get_running_loop().run_in_executor(
+        None,
+        lambda: _responses_client.create(
+            model=_model,
+            instructions=_SYSTEM_PROMPT,
+            input=input_items,
+            store=False,
+        ),
+    )
+    return TextResponse(context, request, text=response.output_text)
 
 
 app.run()
