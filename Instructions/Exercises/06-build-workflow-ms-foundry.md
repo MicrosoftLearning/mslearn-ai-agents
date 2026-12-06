@@ -10,6 +10,12 @@ lab:
 
 # Build a workflow in Microsoft Foundry
 
+> **Important**: Microsoft Foundry retired workflows on December 1, 2026. Creating or running a
+> workflow now fails with *"Workflow authoring and execution have been retired for this
+> subscription"*, so this exercise can't be completed. To practice the same classify-and-route
+> pattern in code, use [Classify and route a support ticket](../Consolidated/C4-classify-and-route-a-ticket.md)
+> with the Microsoft Agent Framework.
+
 In this exercise, you'll use the Microsoft Foundry portal to create a workflow. Workflows are UI-based tools that allow you to define sequences of actions involving AI agents. For this exercise, you'll create a workflow that helps resolve customer support requests.
 
 **Workflow overview**
