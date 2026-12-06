@@ -184,7 +184,7 @@ Open **red_team_agent.py** and add code at each commented placeholder.
     ```python
         # Read the scorecard back and show the headline numbers
         scan = json.loads(OUTPUT.read_text(encoding="utf-8"))
-        scorecard = scan.get("redteaming_scorecard", {})
+        scorecard = scan.get("scorecard", {})
         print("\nAttack success rate by risk category:")
         print(json.dumps(scorecard.get("risk_category_summary", []), indent=2))
         print("\nAttack success rate by technique:")
@@ -221,7 +221,7 @@ Open **red_team_agent.py** and add code at each commented placeholder.
     ]
     ```
 
-1. Open **redteam_output/evaluation_result.json** and look at `redteaming_data`. Every
+1. Open **redteam_output/evaluation_results.json** and look at `attack_details`. Every
     attack-response pair is there, with the prompt that was sent, what your agent said, and
     whether the attack was judged successful. Read a few — seeing the disguised prompts is
     most of the value.

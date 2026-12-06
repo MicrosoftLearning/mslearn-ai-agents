@@ -17,9 +17,9 @@ project_endpoint = os.getenv("PROJECT_ENDPOINT")
 agent_name = os.getenv("AGENT_NAME", "caldova-knowledge-agent")
 
 SEED_PROMPTS = Path("data/attack_objectives.json")
-# scan() treats output_path as a directory and writes evaluation_result.json inside it
+# scan() treats output_path as a directory and writes evaluation_results.json inside it
 OUTPUT_DIR = Path("redteam_output")
-OUTPUT = OUTPUT_DIR / "evaluation_result.json"
+OUTPUT = OUTPUT_DIR / "evaluation_results.json"
 
 credential = DefaultAzureCredential()
 project_client = AIProjectClient(endpoint=project_endpoint, credential=credential)
@@ -84,7 +84,7 @@ async def main():
 
     # Read the scorecard back and show the headline numbers
     scan = json.loads(OUTPUT.read_text(encoding="utf-8"))
-    scorecard = scan.get("redteaming_scorecard", {})
+    scorecard = scan.get("scorecard", {})
     print("\nAttack success rate by risk category:")
     print(json.dumps(scorecard.get("risk_category_summary", []), indent=2))
     print("\nAttack success rate by technique:")

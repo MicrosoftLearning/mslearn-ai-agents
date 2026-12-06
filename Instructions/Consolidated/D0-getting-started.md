@@ -118,6 +118,11 @@ git clone https://github.com/MicrosoftLearning/mslearn-ai-agents.git
     > This install is larger than the other labs — it includes the evaluation SDK and, for
     > Task 3, PyRIT. Give it a few minutes.
 
+    > **Windows**: PyRIT contains very long file paths. If the install fails with
+    > *"No such file or directory"* and a hint about **Windows Long Path support**, either
+    > enable long paths (requires an administrator), or create the virtual environment in a short
+    > folder instead — for example `python -m venv C:\labenv` and `C:\labenv\Scripts\Activate.ps1`.
+
 1. Open the **.env** file and set `PROJECT_ENDPOINT` to your project endpoint and `MODEL_DEPLOYMENT_NAME` to your model deployment name. Save the file. (If you used `azd up`, these are already filled in.)
 
     > **Tip**: In the Foundry Toolkit VS Code extension, right-click your project deployment and select **Copy Project Endpoint** to get the endpoint URL.
@@ -129,7 +134,10 @@ knowledge base rather than from the model's own memory. You have two ways to get
 
 - **You did [Lab B](B-integrate-agents-with-enterprise-knowledge-and-m365.md)**: set `AGENT_NAME`
   in `.env` to that agent's name (`caldova-knowledge-agent` if you kept the default) and you're
-  done.
+  done — **unless** you set its Foundry IQ tool to require approval in Lab B Task 1. The scripts
+  in this lab don't answer approval requests, so with that agent each run fails with *"The
+  following MCP approval requests do not have an approval"*. In that case, set the tool back to
+  not require approval, or create an equivalent agent as described below.
 - **You didn't**: create an equivalent agent here. Sign in and run, from the `Python` folder with
   the virtual environment active:
 
