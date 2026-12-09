@@ -208,21 +208,21 @@ In this task, you'll define each of the function tools that the agent can use. T
    # Define the observation cost function tool
    cost_tool = FunctionTool(
        name="calculate_observation_cost",
-       description="Calculate the cost of an observation based on the telescope tier, number of hours, and priority level.",
+       description="Calculate telescope rental cost from tier, hours, and priority.",
        parameters={
            "type": "object",
            "properties": {
                "telescope_tier": {
                    "type": "string",
-                   "description": "the tier of the telescope (e.g. 'standard', 'advanced', 'premium')",
+                   "description": "Telescope tier: 'standard', 'advanced', or 'premium'.",
                },
                "hours": {
                    "type": "number",
-                   "description": "the number of hours for the observation",
+                   "description": "Number of hours for the observation.",
                },
                "priority": {
                    "type": "string",
-                   "description": "the priority level of the observation (e.g. 'low', 'normal', 'high')",
+                   "description": "Observation priority: 'low', 'normal', or 'high'.",
                },
            },
            "required": ["telescope_tier", "hours", "priority"],
@@ -238,36 +238,43 @@ In this task, you'll define each of the function tools that the agent can use. T
    # Define the observation report generation function tool
    report_tool = FunctionTool(
        name="generate_observation_report",
-       description="Generate a report summarizing an astronomical observation",
+       description="Generate a report summarizing an astronomical observation.",
        parameters={
            "type": "object",
            "properties": {
                "event_name": {
                    "type": "string",
-                   "description": "the name of the astronomical event being observed",
+                   "description": "Name of the astronomical event.",
                },
                "location": {
                    "type": "string",
-                   "description": "the location of the observer",
+                   "description": "Location of the observer.",
                },
                "telescope_tier": {
                    "type": "string",
-                   "description": "the tier of the telescope used for the observation (e.g. 'standard', 'advanced', 'premium')",
+                   "description": "Telescope tier: 'standard', 'advanced', or 'premium'.",
                },
                "hours": {
                    "type": "number",
-                   "description": "the number of hours the telescope was used for the observation",
+                   "description": "Number of hours for the observation.",
                },
                "priority": {
                    "type": "string",
-                   "description": "the priority level of the observation (e.g. 'low', 'normal', 'high')",
+                   "description": "Observation priority: 'low', 'normal', or 'high'.",
                },
                "observer_name": {
                    "type": "string",
-                   "description": "the name of the person who conducted the observation",
-               },                   
+                   "description": "Name of the person conducting the observation.",
+               },
            },
-           "required": ["event_name", "location", "telescope_tier", "hours", "priority", "observer_name"],
+           "required": [
+               "event_name",
+               "location",
+               "telescope_tier",
+               "hours",
+               "priority",
+               "observer_name",
+           ],
            "additionalProperties": False,
        },
        strict=True,
@@ -286,10 +293,11 @@ Now that you've defined the function tools, you can create an agent that can use
        agent_name="astronomy-agent",
        definition=PromptAgentDefinition(
            model=model_deployment,
-           instructions=
-               """You are an astronomy observations assistant that helps users find 
-               information about astronomical events and calculate telescope rental costs. 
-               Use the available tools to assist users with their inquiries.""",
+           instructions=(
+               "You are an astronomy observations assistant that helps users find "
+               "information about astronomical events and calculate telescope rental "
+               "costs. Use the available tools to assist users with their inquiries."
+           ),
            tools=[event_tool, cost_tool, report_tool],
        ),
    )
@@ -323,7 +331,9 @@ Now that you've created the agent with the function tools, you can send messages
    # Send a prompt to the agent
    openai_client.conversations.items.create(
        conversation_id=conversation.id,
-       items=[{"type": "message", "role": "user", "content": user_input}],
+       items=[
+           {"type": "message", "role": "user", "content": user_input}
+       ],
    )
     ```
 
@@ -333,13 +343,23 @@ Now that you've created the agent with the function tools, you can send messages
    # Retrieve the agent's response, which may include function calls
    response = openai_client.responses.create(
        conversation=conversation.id,
-       extra_body={"agent_reference": {"name": agent.name, "type": "agent_reference"}},
+       extra_body={
+           "agent_reference": {
+               "name": agent.name,
+               "type": "agent_reference",
+           }
+       },
        input=input_list,
    )
 
    # Check the run status for failures
-   if response.status == "failed":
-       print(f"Response failed: {response.error}")
+   while True:
+       if response.status != "completed":
+           raise RuntimeError(
+               f"Response status: {response.status}; "
+               f"error: {response.error}; "
+               f"details: {response.incomplete_details}"
+           )
     ```
 
     In this code, you send a user prompt to the agent and retrieve the response. You also check if the response indicates a failure and print the error if so.
@@ -349,20 +369,31 @@ Now that you've created the agent with the function tools, you can send messages
 1. Find the comment **Process function calls** and add the following code to handle any function calls made by the agent:
 
     ```python
-   # Process function calls
-   for item in response.output:
-       if item.type == "function_call":
-           # Retrieve the matching function tool
-           function_name = item.name
-           result = None
-           if item.name == "next_visible_event":
-               result = next_visible_event(**json.loads(item.arguments))
-           elif item.name == "calculate_observation_cost":
-               result = calculate_observation_cost(**json.loads(item.arguments))
-           elif item.name == "generate_observation_report":
-               result = generate_observation_report(**json.loads(item.arguments))
+       # Process function calls
+       function_calls = [
+           item for item in response.output
+           if item.type == "function_call"
+       ]
 
-           # Append the output text
+       if not function_calls:
+           if not response.output_text:
+               raise RuntimeError(
+                   f"No answer or function calls returned: {response.output}"
+               )
+           break
+
+       input_list = []
+       for item in function_calls:
+           arguments = json.loads(item.arguments)
+           if item.name == "next_visible_event":
+               result = next_visible_event(**arguments)
+           elif item.name == "calculate_observation_cost":
+               result = calculate_observation_cost(**arguments)
+           elif item.name == "generate_observation_report":
+               result = generate_observation_report(**arguments)
+           else:
+               raise ValueError(f"Unknown function: {item.name}")
+
            input_list.append(
                FunctionCallOutput(
                    type="function_call_output",
@@ -377,13 +408,18 @@ Now that you've created the agent with the function tools, you can send messages
 1. Find the comment **Send function call outputs back to the model and retrieve a response** and add the following code:
 
     ```python
-   # Send function call outputs back to the model and retrieve a response
-   if input_list:
-       response = openai_client.responses.create(
-           conversation=conversation.id,
-           input=input_list,
-           extra_body={"agent_reference": {"name": agent.name, "type": "agent_reference"}},
-       )
+       # Send function call outputs back to the model and retrieve a response
+       if input_list:
+           response = openai_client.responses.create(
+               conversation=conversation.id,
+               input=input_list,
+               extra_body={
+                   "agent_reference": {
+                       "name": agent.name,
+                       "type": "agent_reference",
+                   }
+               },
+           )
    # Display the agent's response
    print(f"AGENT: {response.output_text}")
     ```
@@ -396,7 +432,10 @@ Now that you've created the agent with the function tools, you can send messages
 
     ```python
    # Delete the agent when done
-   project_client.agents.delete_version(agent_name=agent.name, agent_version=agent.version)
+   project_client.agents.delete_version(
+       agent_name=agent.name,
+       agent_version=agent.version,
+   )
    print("Deleted agent.")
     ```
 
