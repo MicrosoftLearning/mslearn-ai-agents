@@ -8,4 +8,9 @@ mcp
 fastmcp
 uvicorn
 gradio==6.20.0
-agent-framework==1.12.1
+# Core + foundry rather than the agent-framework meta-package, whose [all] extra
+# stopped resolving when newer integrations required a newer core.
+agent-framework-core==1.12.1
+agent-framework-foundry==1.10.3
+# Imported by hosted_agent/main.py; keep in step with hosted_agent/requirements.txt.
+azure-ai-agentserver-responses==1.0.0b9

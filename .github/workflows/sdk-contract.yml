@@ -4,8 +4,8 @@ name: SDK contract
 # ships, and assert the SDK symbols and keyword arguments the instructions use
 # still exist.
 #
-# No Azure resources, no credentials, no spend - so this can run nightly and
-# give early warning before a learner hits a broken lab.
+# No Azure resources, no credentials, no spend. It runs on pull requests that
+# change dependencies, and on demand from the Actions tab.
 #
 # It runs twice per lab:
 #   pinned  - the versions in requirements.txt. A failure means something was
@@ -14,8 +14,6 @@ name: SDK contract
 #             so it does not fail the job.
 
 on:
-  schedule:
-    - cron: "0 6 * * *"
   pull_request:
     paths:
       - "Labfiles/**/requirements.txt"
@@ -25,7 +23,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   discover:
@@ -73,45 +70,3 @@ jobs:
           sed -E 's/[=<>~!]=.*//' "Labfiles/${{ matrix.lab }}/Python/requirements.txt" > /tmp/latest.txt
           pip install --disable-pip-version-check --upgrade -r /tmp/latest.txt
           python tools/checks/check_sdk_contract.py --lab "${{ matrix.lab }}"
-
-  report:
-    needs: contract
-    if: failure() && github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    steps:
-      # These labs are maintained asynchronously, so a red badge nobody is
-      # watching is worth nothing. Open an issue instead.
-      - name: Open an issue for the failure
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const title = 'SDK contract check failed';
-            const url = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const existing = await github.rest.issues.listForRepo({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'sdk-contract',
-            });
-            if (existing.data.length > 0) {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: existing.data[0].number,
-                body: `Nightly SDK contract check failed again: ${url}`,
-              });
-              return;
-            }
-            await github.rest.issues.create({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              title,
-              labels: ['sdk-contract'],
-              body: [
-                'The nightly SDK contract check failed, which usually means a',
-                'package the labs depend on changed an import path or a keyword',
-                'argument.',
-                '',
-                `Run: ${url}`,
-              ].join('\n'),
-            });
