@@ -70,15 +70,17 @@ A genuine syntax error — a typo, an unbalanced bracket, or a bad indent *withi
 the snippet — still fails. That is the class of bug behind the `fix fence
 indentation` and `fix code sample indentation` fixes on `main`.
 
-## Tier 1 — SDK contract (nightly)
+## Tier 1 — SDK contract (dependency pull requests and on demand)
 
 `check_sdk_contract.py` installs each lab's pinned requirements, then checks that
 every module and symbol the lab imports still resolves — both in the Python
 files the lab ships **and in the code blocks the instructions tell learners to
 paste**.
 
-It runs nightly, and on any pull request that touches a `requirements.txt`, the
-check itself, or its workflow — the changes most likely to break it. It is
+It runs on any pull request that touches a `requirements.txt`, the check itself,
+or its workflow — the changes most likely to break it — and can be started
+manually from the Actions tab. There is no schedule, so a release that breaks an
+unchanged lab is only caught on the next run. It is
 path-filtered because it installs dependencies across a matrix of every lab,
 which is too slow to run on unrelated pull requests.
 
@@ -96,9 +98,6 @@ It runs twice per lab. **Pinned** uses the versions in `requirements.txt`; a
 failure means something was yanked or a transitive dependency broke. **Latest**
 strips the pins; a failure there is early warning for the next version bump and
 does not fail the job.
-
-Because these labs are maintained asynchronously, a scheduled failure opens a
-GitHub issue rather than relying on someone noticing a red badge.
 
 ### The import contract maintains itself
 
