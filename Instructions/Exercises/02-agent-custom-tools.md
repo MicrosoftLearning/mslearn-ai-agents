@@ -332,33 +332,35 @@ Now that you've created the agent with the function tools, you can send messages
        extra_body={"agent_reference": {"name": agent.name, "type": "agent_reference"}},
        input=input_list,
    )
-
-   # Check the run status for failures
-   if response.status == "failed":
-       print(f"Response failed: {response.error}")
     ```
 
-    In this code, you send a user prompt to the agent and retrieve the response. You also check if the response indicates a failure and print the error if so.
+    This first response can contain a final answer, one function call, or several function calls.
 
 ## Process function calls and display the agent's response
 
-1. Find the comment **Process function calls** and add the following code to handle any function calls made by the agent:
+1. Replace both comments from **Process function calls** through **Send function call outputs back to the model and retrieve a response** with the following block. Align the first line with the `response =` line above it, inside the chat loop.
 
     ```python
    # Process function calls
-   for item in response.output:
-       if item.type == "function_call":
-           # Retrieve the matching function tool
-           function_name = item.name
-           result = None
-           if item.name == "next_visible_event":
-               result = next_visible_event(**json.loads(item.arguments))
-           elif item.name == "calculate_observation_cost":
-               result = calculate_observation_cost(**json.loads(item.arguments))
-           elif item.name == "generate_observation_report":
-               result = generate_observation_report(**json.loads(item.arguments))
+   max_tool_rounds = 5
+   tool_rounds = 0
+   while response.status == "completed":
+       calls = [item for item in response.output if item.type == "function_call"]
+       if not calls or tool_rounds == max_tool_rounds:
+           break
 
-           # Append the output text
+       input_list = []
+       for item in calls:
+           arguments = json.loads(item.arguments)
+           if item.name == "next_visible_event":
+               result = next_visible_event(**arguments)
+           elif item.name == "calculate_observation_cost":
+               result = calculate_observation_cost(**arguments)
+           elif item.name == "generate_observation_report":
+               result = generate_observation_report(**arguments)
+           else:
+               result = json.dumps({"error": "Unknown function"})
+
            input_list.append(
                FunctionCallOutput(
                    type="function_call_output",
@@ -366,25 +368,28 @@ Now that you've created the agent with the function tools, you can send messages
                    output=result,
                )
            )
-    ```
 
-    This code iterates through the items in the agent's response to check for any function calls. If a function call is found, it retrieves the corresponding function tool, executes the function with the provided arguments, and appends the result to the input list that will be sent back to the agent.
-
-1. Find the comment **Send function call outputs back to the model and retrieve a response** and add the following code:
-
-    ```python
-   # Send function call outputs back to the model and retrieve a response
-   if input_list:
+       # Send function call outputs back to the model and retrieve a response
        response = openai_client.responses.create(
            conversation=conversation.id,
            input=input_list,
            extra_body={"agent_reference": {"name": agent.name, "type": "agent_reference"}},
        )
-   # Display the agent's response
+       tool_rounds += 1
+
+   if response.status != "completed":
+       print(f"Response {response.status}: {response.error}")
+       break
+   if calls:
+       print("Tool round limit reached. Ending the chat.")
+       break
+
    print(f"AGENT: {response.output_text}")
     ```
 
-    This code checks if there are any function call outputs in the input list, and if so, it sends them back to the agent as input to retrieve an updated response. Finally, it prints the agent's response.
+    The agent might ask for the next event and the observation cost together, or it might ask for the cost only after seeing the event. Send all outputs from each response together, matching each one to its `call_id`. Start a fresh list for the next round so that earlier outputs aren't sent twice.
+
+    The five-round limit bounds the number of extra requests in this exercise. If a response doesn't complete or still requests tools at the limit, exit the chat loop and continue to the agent cleanup step. This avoids adding a new prompt to a conversation with unresolved calls.
 
     Note that the outputs are attached to the same **conversation**, so the function calls are resolved in conversation state and the agent's answer is saved to the chat history. Sending them back with `previous_response_id` instead would make the *next* message fail with *"No tool output found for function call"*.
 
